@@ -46,6 +46,11 @@ st.markdown("""
     .hero-section { background: linear-gradient(135deg, rgba(0,242,255,0.1) 0%, rgba(0,0,0,0) 100%); padding: 40px; border-radius: 20px; border: 1px solid rgba(0,242,255,0.2); margin-bottom: 20px; text-align: center; }
     .leaderboard-card { background: rgba(255,255,255,0.03); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); margin: 5px 0; transition: 0.3s; }
     .leaderboard-card:hover { border-color: #00f2ff; transform: translateX(10px); }
+    .context-card { background: rgba(255,255,255,0.02); padding: 25px; border-radius: 20px; border: 1px solid rgba(0,242,255,0.15); margin-bottom: 25px; transition: 0.4s; backdrop-filter: blur(10px); }
+    .context-card:hover { border-color: #00f2ff; transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,242,255,0.1); }
+    .stat-val { color: #00f2ff; font-family: 'Orbitron', sans-serif; font-size: 1.8rem; font-weight: bold; margin-bottom: 5px; }
+    .stat-label { color: #888; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; }
+    .role-icon { font-size: 2rem; margin-bottom: 10px; display: block; }
     </style>
 """, unsafe_allow_html=True)
 
@@ -259,15 +264,26 @@ def load_role_models(role="ALL", run_id=None):
 # --- MLOps: Selector de Versiones ---
 st.sidebar.header("🕹️ Navegación")
 versions = get_available_versions()
-version_options = ["Producción (Actual)"] + [v["name"] for v in versions]
+
+if versions:
+    # El primero es el más reciente (por start_time DESC) y llevará la etiqueta (Actual)
+    version_options = [
+        v["name"] + (" (Actual)" if i == 0 else "") 
+        for i, v in enumerate(versions)
+    ]
+else:
+    version_options = ["Modelos Locales"]
+
 selected_v_name = st.sidebar.selectbox(
     "🧠 Versión de Inteligencia:", 
     version_options,
     help="Permite elegir entre diferentes versiones históricas de los modelos y el dataset entrenado con MLflow."
 )
 
-if selected_v_name != "Producción (Actual)":
-    v_info = next(v for v in versions if v["name"] == selected_v_name)
+if versions and selected_v_name != "Modelos Locales":
+    # Encontrar el índice seleccionado para recuperar el ID real de la run
+    v_idx = version_options.index(selected_v_name)
+    v_info = versions[v_idx]
     current_run_id = v_info["id"]
     dt_run = datetime.fromtimestamp(v_info["start_time"] / 1000)
     version_date_display = dt_run.strftime("%d %b %Y")
@@ -278,7 +294,7 @@ else:
         mtime = os.path.getmtime("../modelos/ALL/scaler.joblib")
         version_date_display = datetime.fromtimestamp(mtime).strftime("%d %b %Y")
     except:
-        version_date_display = "awoo"
+        version_date_display = "---"
 
 df_matches, df_players, name_mapping = load_data(current_run_id)
 
@@ -294,7 +310,7 @@ if "profile" in st.query_params:
     else:
         st.session_state.viewing_profile = profile_raw
 # INICIALIZACIÓN DE ESTADOS GLOBALES
-if "nav_radio" not in st.session_state: st.session_state.nav_radio = "🔥 Inicio / Rankings"
+if "nav_radio" not in st.session_state: st.session_state.nav_radio = "📖 Contexto & Proyecto"
 if "selected_simulator_role" not in st.session_state: st.session_state.selected_simulator_role = "ALL"
 if "nav_mode" not in st.session_state: st.session_state.nav_mode = st.session_state.nav_radio
 if "last_url_nav" not in st.session_state: st.session_state.last_url_nav = None
@@ -341,15 +357,15 @@ if df_matches is not None:
     main_scaler = models_bundle["scaler"] if models_bundle else None
     role_features = models_bundle["features"] if models_bundle else []
     
-    if st.sidebar.button("🏠 Inicio", width="stretch"): 
+    if st.sidebar.button("📖 Contexto", width="stretch"): 
         st.session_state.viewing_profile = None
-        st.session_state.nav_mode = "🔥 Inicio / Rankings"
+        st.session_state.nav_mode = "📖 Contexto & Proyecto"
         st.query_params.clear()
         st.rerun()
     
     # Usar el estado para el radio button
     mode = st.sidebar.radio("Sección:", 
-                            ["🔥 Inicio / Rankings", "🧠 IA & Simulador", "📊 Estadísticas Generales", "👤 Perfil"],
+                            ["📖 Contexto & Proyecto", "🔥 Rankings de Jugadores", "🧠 IA & Simulador", "📊 Estadísticas Generales", "👤 Perfil"],
                             key="nav_radio")
     
     # Sincronizar cambios manuales del radio al URL y al modo
@@ -364,7 +380,96 @@ if df_matches is not None:
     elif "profile" in st.query_params:
         del st.query_params["profile"]
 
-    if mode == "🔥 Inicio / Rankings":
+    if mode == "📖 Contexto & Proyecto":
+        st.markdown("<div class='hero-section'><h1>Proyecto League Learning</h1><p>Entendiendo el Universo de League of Legends y el Poder de la Inteligencia Artificial</p></div>", unsafe_allow_html=True)
+        
+        col_ctx1, col_ctx2 = st.columns([1.5, 1])
+        
+        with col_ctx1:
+            st.markdown("### 🎮 El Escenario Competitivo")
+            st.write("""
+            **League of Legends (LoL)** es el deporte electrónico más grande del planeta. Dos equipos de cinco jugadores se enfrentan en la 
+            *Grieta del Invocador*, un mapa estratégico donde la coordinación, la técnica individual y la toma de decisiones bajo presión 
+            determinan quién destruye el Nexo enemigo.
+            """)
+            
+            st.markdown("""
+            <div class='context-card'>
+                <h4>Reglas Básicas y Entorno Professional</h4>
+                <ul style='color: #ccc; line-height: 1.6;'>
+                    <li><b>Cinco Roles Estratégicos</b>: Top, Jungla, Mid, ADC y Support.</li>
+                    <li><b>Carrera de Armamentos</b>: Obtención de oro y experiencia mediante la eliminación de súbditos, campeones y objetivos neutrales.</li>
+                    <li><b>Ecosistema Global</b>: Ligas profesionales en cada continente (LCK, LPL, LEC, LCS) que culminan en el Campeonato Mundial (Worlds).</li>
+                    <li><b>Partidas de Élite</b>: En el nivel profesional, una ventaja de 1% en eficiencia de oro puede ser el factor decisivo para la victoria.</li>
+                </ul>
+            </div>
+            """, unsafe_allow_html=True)
+
+        with col_ctx2:
+            st.markdown("### 📈 Datos del Juego (2026)")
+            stats_html = f"""
+            <div style='display: grid; grid-template-columns: 1fr 1fr; gap: 15px;'>
+                <div class='context-card' style='margin-bottom:0; padding:15px; text-align:center;'>
+                    <div class='stat-val'>135M</div>
+                    <div class='stat-label'>Jugadores/Mes</div>
+                </div>
+                <div class='context-card' style='margin-bottom:0; padding:15px; text-align:center;'>
+                    <div class='stat-val'>45M</div>
+                    <div class='stat-label'>Jugadores/Día</div>
+                </div>
+                <div class='context-card' style='margin-bottom:0; padding:15px; text-align:center;'>
+                    <div class='stat-val'>6.75M</div>
+                    <div class='stat-label'>Peak Viewers 2025</div>
+                </div>
+                <div class='context-card' style='margin-bottom:0; padding:15px; text-align:center;'>
+                    <div class='stat-val'>$5M</div>
+                    <div class='stat-label'>Premio Worlds</div>
+                </div>
+                <div class='context-card' style='grid-column: span 2; margin-bottom:0; padding:15px; text-align:center;'>
+                    <div class='stat-val'>$19.000 Millones</div>
+                    <div class='stat-label'>Ingresos Históricos Acumulados</div>
+                </div>
+            </div>
+            """
+            st.markdown(stats_html, unsafe_allow_html=True)
+            st.info("💡 League of Legends mantiene una de las bases de jugadores más grandes y estables de la historia.")
+
+        st.divider()
+        
+        st.markdown("<h2 style='text-align:center;'>🤖 El Proyecto: League Learning AI</h2>", unsafe_allow_html=True)
+        col_prj1, col_prj2, col_prj3 = st.columns(3)
+        
+        with col_prj1:
+            st.markdown("""
+            <div class='context-card' style='height: 100%;'>
+                <span class='role-icon'>🎯</span>
+                <h4>La Variable Objetivo</h4>
+                <p style='color: #ccc; font-size: 0.9rem;'>Nuestra IA se centra en determinar el <b>Ganador de la Partida</b>. No es azaroso; 
+                se basa exclusivamente en el rendimiento estadístico detallado de cada jugador durante el encuentro.</p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+        with col_prj2:
+            st.markdown("""
+            <div class='context-card' style='height: 100%;'>
+                <span class='role-icon'>🛡️</span>
+                <h4>Arquitectura Multigrado</h4>
+                <p style='color: #ccc; font-size: 0.9rem;'>Cada rol tiene métricas críticas distintas. Por ello, hemos desarrollado 
+                <b>5 modelos especializados</b> por rol y uno global, permitiendo una precisión quirúrgica en el análisis.</p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+        with col_prj3:
+            st.markdown("""
+            <div class='context-card' style='height: 100%;'>
+                <span class='role-icon'>⚡</span>
+                <h4>Factores de Victoria</h4>
+                <p style='color: #ccc; font-size: 0.9rem;'>El objetivo final es identificar qué variables (daño, oro, visión, objetivos) son las 
+                <b>más influyentes</b> para asegurar la victoria o evitar la derrota en cualquier nivel de juego.</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    elif mode == "🔥 Rankings de Jugadores":
         st.markdown("<div class='hero-section'><h1>🏆 League Learning</h1><p>Análisis Profesional Basado en Inteligencia Artificial</p></div>", unsafe_allow_html=True)
         col_s1, col_s2, col_s3 = st.columns([1, 2, 1])
         with col_s2:
